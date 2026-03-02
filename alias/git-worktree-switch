@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git swt <branch-name>
+  git worktree-switch <branch-name>
+
+Description:
+  Opens a new shell in the worktree path for the specified branch.
+HELP
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  print_help
+  exit 0
+fi
+
+if [[ -z "${1:-}" ]]; then
+  print_help
+  exit 1
+fi
+
+if [[ $# -gt 1 ]]; then
+  echo "Usage: git worktree-switch <branch-name>" >&2
+  exit 1
+fi
+
+target_branch="$1"
+
+git rev-parse --show-toplevel >/dev/null 2>&1 || {
+  echo "Not inside a git repository" >&2
+  exit 1
+}
+
+wt_path="$(git worktree list --porcelain | awk -v target="$target_branch" '
+  $1=="worktree" { path=$2 }
+  $1=="branch" {
+    branch=$2
+    sub(/^refs\/heads\//, "", branch)
+    if (branch==target) { print path; exit }
+  }
+')"
+
+if [[ -z "$wt_path" ]]; then
+  echo "Error: no worktree found for branch '$target_branch'." >&2
+  exit 1
+fi
+
+echo "Switching to worktree at: $wt_path"
+cd "$wt_path"
+exec "${SHELL:-/bin/zsh}"

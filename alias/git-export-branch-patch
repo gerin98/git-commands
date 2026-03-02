@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git export <branch-name> [base-branch]
+  git export-branch-patch <branch-name> [base-branch]
+
+Description:
+  Exports a branch diff to files under ./patches:
+    - patch-<branch>.patch
+    - patch-<branch>.diff
+
+Behavior:
+  - If base-branch is provided, uses merge-base(branch, base-branch).
+  - Otherwise, diffs branch against its root commit.
+  - Does not switch your working branch.
+HELP
+}
+
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+esac
+
+branch="${1:-}"
+base_branch="${2:-}"
+
+if [[ -z "$branch" ]]; then
+  print_help
+  exit 1
+fi
+
+if [[ $# -gt 2 ]]; then
+  echo "Too many arguments." >&2
+  print_help
+  exit 1
+fi
+
+if ! git rev-parse --verify "$branch" >/dev/null 2>&1; then
+  echo "Error: branch or ref '$branch' not found." >&2
+  exit 1
+fi
+
+if [[ -n "$base_branch" ]] && ! git rev-parse --verify "$base_branch" >/dev/null 2>&1; then
+  echo "Error: base branch or ref '$base_branch' not found." >&2
+  exit 1
+fi
+
+if [[ -n "$base_branch" ]]; then
+  base_commit="$(git merge-base "$branch" "$base_branch")"
+else
+  base_commit="$(git rev-list --max-parents=0 "$branch" | tail -n 1)"
+fi
+
+out_dir="$(pwd)/patches"
+mkdir -p "$out_dir"
+
+if [[ -n "$base_branch" ]]; then
+  patch_file="$out_dir/patch-${branch}-from-${base_branch}.patch"
+  diff_file="$out_dir/patch-${branch}-from-${base_branch}.diff"
+else
+  patch_file="$out_dir/patch-${branch}.patch"
+  diff_file="$out_dir/patch-${branch}.diff"
+fi
+
+git diff "$base_commit" "$branch" > "$patch_file"
+cp "$patch_file" "$diff_file"
+
+echo "Exported:"
+echo "  Patch: $patch_file"
+echo "  Diff : $diff_file"

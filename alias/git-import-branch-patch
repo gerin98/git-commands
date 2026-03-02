@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git import <path-to-patch>
+  git import-branch-patch <path-to-patch>
+
+Description:
+  Applies a patch file using `git apply --3way`.
+HELP
+}
+
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+esac
+
+patch_file="${1:-}"
+if [[ -z "$patch_file" ]]; then
+  print_help
+  exit 1
+fi
+
+if [[ $# -gt 1 ]]; then
+  echo "Too many arguments." >&2
+  print_help
+  exit 1
+fi
+
+if [[ ! -f "$patch_file" ]]; then
+  echo "Error: patch file not found: $patch_file" >&2
+  exit 1
+fi
+
+git apply --3way "$patch_file"
+
+echo "Patch applied successfully (3-way)."
+echo "Next step: git add -A && git commit -m \"Apply patch from $patch_file\""

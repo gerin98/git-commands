@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git dwt <branch-name> [-d|--delete-branch] [-f|--force]
+  git worktree-delete <branch-name> [-d|--delete-branch] [-f|--force]
+
+Description:
+  Removes the worktree for a branch.
+
+Options:
+  -d, --delete-branch   Delete the branch after removing its worktree.
+  -f, --force           With -d, force branch delete using `git branch -D`.
+HELP
+}
+
+if [[ $# -eq 0 ]]; then
+  print_help
+  exit 1
+fi
+
+target_branch=""
+delete_branch=false
+force_delete=false
+
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help)
+      print_help
+      exit 0
+      ;;
+    -d|--delete-branch)
+      delete_branch=true
+      ;;
+    -f|--force)
+      force_delete=true
+      ;;
+    -*)
+      if [[ "$arg" == -*d* ]]; then
+        delete_branch=true
+      fi
+      if [[ "$arg" == -*f* ]]; then
+        force_delete=true
+      fi
+      ;;
+    *)
+      if [[ -z "$target_branch" ]]; then
+        target_branch="$arg"
+      else
+        echo "Error: unexpected extra argument '$arg'." >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+if [[ -z "$target_branch" ]]; then
+  echo "Error: branch name is required." >&2
+  exit 1
+fi
+
+git rev-parse --show-toplevel >/dev/null 2>&1 || {
+  echo "Not inside a git repository" >&2
+  exit 1
+}
+
+wt_path="$(git worktree list --porcelain | awk -v target="$target_branch" '
+  $1=="worktree" { path=$2 }
+  $1=="branch" {
+    branch=$2
+    sub(/^refs\/heads\//, "", branch)
+    if (branch==target) { print path; exit }
+  }
+')"
+
+if [[ -z "$wt_path" ]]; then
+  echo "Error: no worktree found for branch '$target_branch'." >&2
+  exit 1
+fi
+
+current_branch="$(git branch --show-current)"
+if [[ "$current_branch" == "$target_branch" ]]; then
+  echo "Error: cannot remove worktree for branch currently checked out here." >&2
+  exit 1
+fi
+
+echo "Removing worktree at: $wt_path"
+git worktree remove "$wt_path"
+
+if [[ "$delete_branch" == true ]]; then
+  if [[ "$force_delete" == true ]]; then
+    echo "Force deleting branch '$target_branch'"
+    git branch -D "$target_branch"
+  else
+    echo "Deleting branch '$target_branch'"
+    git branch -d "$target_branch" || {
+      echo "Branch not fully merged. Re-run with -f to force delete." >&2
+      exit 1
+    }
+  fi
+fi
+
+echo "Worktree removal complete."

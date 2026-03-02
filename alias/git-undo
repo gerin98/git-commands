@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git undo [-m|--master] [-b|--branch <ref>] <file>
+
+Description:
+  Restores a file from another ref into your working tree.
+
+Options:
+  -m, --master          Restore from master.
+  -b, --branch <ref>    Restore from a specific branch/ref.
+
+Default source ref is HEAD.
+HELP
+}
+
+source_ref="HEAD"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      print_help
+      exit 0
+      ;;
+    -m|--master)
+      source_ref="master"
+      shift
+      ;;
+    -b|--branch)
+      if [[ -z "${2:-}" ]]; then
+        echo "Error: --branch requires a value." >&2
+        exit 1
+      fi
+      source_ref="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      echo "Unknown option: $1" >&2
+      print_help
+      exit 1
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [[ $# -ne 1 ]]; then
+  print_help
+  exit 1
+fi
+
+target_file="$1"
+git checkout "$source_ref" -- "$target_file"

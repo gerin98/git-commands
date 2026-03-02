@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git f <new-branch> [base-ref]
+  git create-feature-branch <new-branch> [base-ref]
+
+Description:
+  Creates a new feature branch from a base ref and checks it out.
+
+Behavior:
+  - If base-ref is passed, it is used directly.
+  - Otherwise, it picks remote in this order: upstream, origin.
+  - It fetches that remote and uses its default branch (remote HEAD).
+  - If remote HEAD is unavailable, it falls back to remote master/main.
+HELP
+}
+
+resolve_remote() {
+  if git remote | grep -qx "upstream"; then
+    echo "upstream"
+    return
+  fi
+  if git remote | grep -qx "origin"; then
+    echo "origin"
+    return
+  fi
+  echo ""
+}
+
+resolve_primary_branch() {
+  local remote_name="$1"
+  local branch=""
+
+  branch="$(git symbolic-ref "refs/remotes/$remote_name/HEAD" 2>/dev/null | sed "s@^refs/remotes/$remote_name/@@" || true)"
+  if [[ -n "$branch" ]]; then
+    echo "$branch"
+    return
+  fi
+
+  if git show-ref --verify --quiet "refs/remotes/$remote_name/master"; then
+    echo "master"
+    return
+  fi
+
+  if git show-ref --verify --quiet "refs/remotes/$remote_name/main"; then
+    echo "main"
+    return
+  fi
+
+  echo "$(git config --get init.defaultBranch || echo master)"
+}
+
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+esac
+
+new_branch="${1:-}"
+base_ref="${2:-}"
+
+if [[ -z "$new_branch" ]]; then
+  print_help
+  exit 1
+fi
+
+if [[ $# -gt 2 ]]; then
+  echo "Too many arguments." >&2
+  print_help
+  exit 1
+fi
+
+if git show-ref --verify --quiet "refs/heads/$new_branch"; then
+  echo "Error: local branch '$new_branch' already exists." >&2
+  exit 1
+fi
+
+if [[ -z "$base_ref" ]]; then
+  remote_name="$(resolve_remote)"
+  if [[ -z "$remote_name" ]]; then
+    echo "Error: no upstream/origin remote found and no base-ref provided." >&2
+    exit 1
+  fi
+
+  git fetch "$remote_name"
+  primary_branch="$(resolve_primary_branch "$remote_name")"
+  base_ref="$remote_name/$primary_branch"
+fi
+
+echo "Creating branch '$new_branch' from '$base_ref'..."
+git checkout -b "$new_branch" "$base_ref" --no-track

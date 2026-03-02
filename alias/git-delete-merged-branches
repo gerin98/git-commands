@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git tidy [--force]
+  git delete-merged-branches [--force]
+
+Description:
+  Deletes local branches except main/master.
+
+Options:
+  --force, -f    Force delete with `git branch -D`.
+                 Without this, uses safe delete `git branch -d`.
+HELP
+}
+
+delete_flag="-d"
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+  --force|-f)
+    delete_flag="-D"
+    shift
+    ;;
+  "")
+    ;;
+  *)
+    echo "Unknown argument: $1" >&2
+    print_help
+    exit 1
+    ;;
+esac
+
+if [[ $# -gt 0 ]]; then
+  echo "Unexpected argument(s): $*" >&2
+  print_help
+  exit 1
+fi
+
+branches="$(git for-each-ref --format '%(refname:short)' refs/heads | grep -Ev '^(master|main)$' || true)"
+if [[ -z "$branches" ]]; then
+  echo "No local branches to delete (excluding master/main)."
+  exit 0
+fi
+
+echo "$branches" | while IFS= read -r branch; do
+  [[ -z "$branch" ]] && continue
+  git branch "$delete_flag" "$branch"
+done

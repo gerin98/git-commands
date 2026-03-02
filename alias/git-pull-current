@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<'HELP'
+Usage:
+  git pullc
+  git pull-current
+
+Description:
+  Fetches and merges only your current branch from origin.
+HELP
+  exit 0
+fi
+
+if [[ $# -gt 0 ]]; then
+  echo "Usage: git pull-current" >&2
+  exit 1
+fi
+
+current_branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+if [[ -z "$current_branch" ]]; then
+  echo "Not on a branch. Aborting." >&2
+  exit 1
+fi
+
+git fetch origin "$current_branch"
+git merge "origin/$current_branch"

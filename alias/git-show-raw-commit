@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<'HELP'
+Usage:
+  git info [commit-ish]
+  git show-raw-commit [commit-ish]
+
+Description:
+  Shows commit details with full metadata and raw file changes.
+  Defaults to HEAD when no commit-ish is provided.
+HELP
+  exit 0
+fi
+
+if [[ $# -gt 1 ]]; then
+  echo "Usage: git show-raw-commit [commit-ish]" >&2
+  exit 1
+fi
+
+commitish="${1:-HEAD}"
+
+if command -v bat >/dev/null 2>&1; then
+  git show "$commitish" --format=fuller --raw | bat
+else
+  git show "$commitish" --format=fuller --raw
+fi

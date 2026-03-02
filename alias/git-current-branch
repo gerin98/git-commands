@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<'HELP'
+Usage:
+  git current-branch
+
+Description:
+  Prints the currently checked-out branch name.
+HELP
+  exit 0
+fi
+
+if [[ $# -gt 0 ]]; then
+  echo "Usage: git current-branch" >&2
+  exit 1
+fi
+
+git symbolic-ref HEAD --short

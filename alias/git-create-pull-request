@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git pr
+  git create-pull-request
+
+Description:
+  Pushes your current branch to origin and opens a Bitbucket pull-request
+  creation page for the repository inferred from origin.
+
+Notes:
+  - This command expects an origin URL matching stash.wlth.fr SSH format.
+  - On non-macOS systems (no `open` command), it prints the PR URL instead.
+HELP
+}
+
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+esac
+
+if [[ $# -gt 0 ]]; then
+  echo "Unknown argument: $1" >&2
+  print_help
+  exit 1
+fi
+
+branch="$(git current-branch)"
+remote_url="$(git remote get-url origin 2>/dev/null || true)"
+
+if [[ -z "$remote_url" ]]; then
+  echo "Error: origin remote is not configured." >&2
+  exit 1
+fi
+
+project_and_repo="$(printf '%s' "$remote_url" | perl -ne 'if (m{ssh://git@stash.+wlth\.fr:\d+/([a-z]+)/(.+)\.git$}) { print "$1 $2\n" }')"
+if [[ -z "$project_and_repo" ]]; then
+  echo "Error: could not parse project/repo from origin URL: $remote_url" >&2
+  exit 1
+fi
+
+project="$(echo "$project_and_repo" | cut -d ' ' -f 1)"
+repo="$(echo "$project_and_repo" | cut -d ' ' -f 2)"
+pr_url="https://stash.wlth.fr/projects/$project/repos/$repo/pull-requests?create&sourceBranch=refs/heads/$branch"
+
+git push -u origin "$branch"
+
+if command -v open >/dev/null 2>&1; then
+  open "$pr_url"
+else
+  echo "PR URL: $pr_url"
+fi

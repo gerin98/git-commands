@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git squash <count>
+  git squash-commits <count>
+
+Description:
+  Squashes the most recent <count> commits into a single commit,
+  preserving the combined commit messages for editing.
+HELP
+}
+
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+esac
+
+count="${1:-}"
+if [[ -z "$count" ]]; then
+  print_help
+  exit 1
+fi
+
+if [[ $# -gt 1 ]]; then
+  echo "Too many arguments." >&2
+  print_help
+  exit 1
+fi
+
+if ! [[ "$count" =~ ^[0-9]+$ ]] || [[ "$count" -le 0 ]]; then
+  echo "Error: <count> must be a positive integer." >&2
+  exit 1
+fi
+
+git reset --soft "HEAD~${count}"
+git commit --edit -m "$(git log --format=%B --reverse HEAD..HEAD@{1})"

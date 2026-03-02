@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<'HELP'
+Usage:
+  git lwt
+  git worktree-list
+
+Description:
+  Lists worktrees for the current repository, including branch,
+  latest commit, author, and relative time.
+HELP
+  exit 0
+fi
+
+if [[ $# -gt 0 ]]; then
+  echo "Usage: git worktree-list" >&2
+  exit 1
+fi
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "Not inside a git repository" >&2
+  exit 1
+}
+
+parent_dir="$(dirname "$repo_root")"
+
+echo "Worktrees for repository: $(basename "$repo_root")"
+echo "--------------------------------------------------------"
+
+git worktree list | while IFS= read -r line; do
+  path="${line%% *}"
+
+  if [[ "$path" != "$parent_dir"/* && "$path" != "$repo_root"* ]]; then
+    continue
+  fi
+
+  rest="${line#* }"
+  if [[ "$rest" == *'['*']'* ]]; then
+    branch="${rest#*[}"
+    branch="${branch%]*}"
+  else
+    branch="(detached)"
+  fi
+
+  if [[ -d "$path" ]]; then
+    commit_info="$(git -C "$path" log -1 --pretty=format:'%h | %s | %an | %ar' 2>/dev/null || echo '(unknown)')"
+  else
+    commit_info="(missing worktree dir)"
+  fi
+
+  commit_sha="${commit_info%% |*}"
+  rest_info="${commit_info#* | }"
+  commit_msg="${rest_info%% |*}"
+  author_and_time="${rest_info#* | }"
+
+  echo "Path:    $path"
+  echo "Branch:  $branch"
+  echo "Commit:  $commit_sha"
+  echo "Message: $commit_msg"
+  echo "Author:  ${author_and_time% | *}"
+  echo "Time:    ${author_and_time##* | }"
+  echo "--------------------------------------------------------"
+done

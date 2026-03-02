@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  cat <<'HELP'
+Usage:
+  git ca [git-commit-options...]
+  git commit-all [git-commit-options...]
+
+Description:
+  Stages all tracked/untracked changes (`git add -A`) and then runs
+  `git commit` with any options/arguments you pass through.
+HELP
+  exit 0
+fi
+
+git add -A
+git commit "$@"

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git wt <new-branch> [base-branch]
+  git create-worktree <new-branch> [base-branch]
+
+Description:
+  Creates a new branch and a sibling worktree directory named:
+    ../<repo-name>-<new-branch>
+
+Behavior:
+  - base-branch defaults to the current branch.
+  - Fails if the target branch already exists locally/remotely.
+  - Fails if the target worktree directory already exists.
+HELP
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  print_help
+  exit 0
+fi
+
+if [[ -z "${1:-}" ]]; then
+  print_help
+  exit 1
+fi
+
+new_branch="$1"
+base_branch="${2:-$(git branch --show-current)}"
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "Not inside a git repository" >&2
+  exit 1
+}
+
+if git show-ref --verify --quiet "refs/heads/$new_branch"; then
+  echo "Error: local branch '$new_branch' already exists." >&2
+  exit 1
+fi
+
+if git show-ref --verify --quiet "refs/remotes/origin/$new_branch"; then
+  echo "Error: remote branch 'origin/$new_branch' already exists." >&2
+  exit 1
+fi
+
+repo_name="$(basename "$repo_root")"
+worktree_path="../${repo_name}-${new_branch}"
+
+if [[ -e "$worktree_path" ]]; then
+  echo "Error: target directory '$worktree_path' already exists." >&2
+  exit 1
+fi
+
+echo "Creating branch '$new_branch' from '$base_branch'..."
+git worktree add -b "$new_branch" "$worktree_path" "$base_branch"
+
+echo
+echo "Worktree created at:"
+echo "  $worktree_path"

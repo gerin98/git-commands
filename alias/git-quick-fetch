@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git qf [remote]
+  git quick-fetch [remote]
+
+Description:
+  Quickly fetches only key branches from a remote (default: origin):
+  - preferring master, otherwise main (if present)
+  - the remote HEAD branch (if resolvable)
+
+This avoids a full fetch and skips tags.
+HELP
+}
+
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+esac
+
+if [[ $# -gt 1 ]]; then
+  echo "Too many arguments." >&2
+  print_help
+  exit 1
+fi
+
+remote="${1:-origin}"
+
+branch_exists() {
+  git ls-remote --exit-code --heads "$remote" "$1" >/dev/null 2>&1
+}
+
+head_branch=""
+head_target="$(git ls-remote --symref "$remote" HEAD 2>/dev/null | awk '/^ref:/ {print $3}' || true)"
+if [[ -n "${head_target:-}" ]]; then
+  head_branch="${head_target#refs/heads/}"
+fi
+
+primary_branch=""
+if branch_exists master; then
+  primary_branch="master"
+elif branch_exists main; then
+  primary_branch="main"
+fi
+
+branches_to_fetch=()
+add_unique() {
+  local branch_name="$1"
+  [[ -z "$branch_name" ]] && return 0
+  local existing
+  for existing in "${branches_to_fetch[@]:-}"; do
+    [[ "$existing" == "$branch_name" ]] && return 0
+  done
+  branches_to_fetch+=("$branch_name")
+}
+
+add_unique "$primary_branch"
+add_unique "$head_branch"
+
+if [[ ${#branches_to_fetch[@]:-0} -eq 0 ]]; then
+  echo "quick-fetch: no master/main and HEAD could not be resolved on $remote; nothing to do" >&2
+  exit 0
+fi
+
+refspecs=()
+for branch_name in "${branches_to_fetch[@]}"; do
+  refspecs+=("$branch_name:refs/remotes/$remote/$branch_name")
+done
+
+exec git fetch --no-tags "$remote" "${refspecs[@]}"

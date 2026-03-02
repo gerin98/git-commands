@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+print_help() {
+  cat <<'HELP'
+Usage:
+  git pwt [--dry-run]
+  git worktree-prune [--dry-run]
+
+Description:
+  Detects stale worktrees (directories that no longer exist).
+  Without --dry-run, runs `git worktree prune`.
+
+Options:
+  -d, --dry-run   Show stale worktrees without pruning.
+HELP
+}
+
+dry_run=false
+case "${1:-}" in
+  -h|--help)
+    print_help
+    exit 0
+    ;;
+  -d|--dry-run)
+    dry_run=true
+    shift
+    ;;
+  "")
+    ;;
+  *)
+    echo "Unknown argument: $1" >&2
+    print_help
+    exit 1
+    ;;
+esac
+
+if [[ $# -gt 0 ]]; then
+  echo "Unexpected argument(s): $*" >&2
+  print_help
+  exit 1
+fi
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+  echo "Not inside a git repository" >&2
+  exit 1
+}
+
+echo "Checking stale worktrees in repository: $(basename "$repo_root")"
+
+stale_count=0
+while IFS= read -r path; do
+  if [[ ! -d "$path" ]]; then
+    echo "Stale worktree detected: $path"
+    stale_count=$((stale_count + 1))
+  fi
+done < <(git worktree list --porcelain | awk '/^worktree /{print $2}')
+
+if [[ "$stale_count" -eq 0 ]]; then
+  echo "No stale worktrees found."
+  exit 0
+fi
+
+if [[ "$dry_run" == true ]]; then
+  echo "Dry run complete. No worktrees were pruned."
+  exit 0
+fi
+
+git worktree prune
+echo "Prune complete."
