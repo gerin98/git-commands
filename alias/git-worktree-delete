@@ -13,7 +13,7 @@ Description:
 
 Options:
   -d, --delete-branch   Delete the branch after removing its worktree.
-  -f, --force           With -d, force branch delete using `git branch -D`.
+  -f, --force           Force worktree removal. With -d, also force branch delete using `git branch -D`.
 HELP
 }
 
@@ -88,7 +88,11 @@ if [[ "$current_branch" == "$target_branch" ]]; then
 fi
 
 echo "Removing worktree at: $wt_path"
-git worktree remove "$wt_path"
+if [[ "$force_delete" == true ]]; then
+  git worktree remove --force "$wt_path"
+else
+  git worktree remove "$wt_path"
+fi
 
 if [[ "$delete_branch" == true ]]; then
   if [[ "$force_delete" == true ]]; then
