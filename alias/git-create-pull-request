@@ -13,9 +13,33 @@ Description:
   creation page for the repository inferred from origin.
 
 Notes:
-  - This command expects an origin URL matching stash.wlth.fr SSH format.
+  - Supports Bitbucket project repos (`/PROJECT/repo.git`) and personal repos
+    (`/~user/repo.git`) on stash.wlth.fr SSH remotes.
   - On non-macOS systems (no `open` command), it prints the PR URL instead.
 HELP
+}
+
+parse_project_and_repo() {
+  local url="$1"
+
+  # Project repo style:
+  #   ssh://git@stash.wlth.fr:7999/PROJECT/repo.git
+  local parsed
+  parsed="$(printf '%s' "$url" | perl -ne 'if (m{^ssh://git@[^/]+/([A-Za-z0-9._-]+)/([^/]+)\.git$}) { print "$1 $2\n" }')"
+  if [[ -n "$parsed" ]]; then
+    printf '%s' "$parsed"
+    return 0
+  fi
+
+  # Personal repo style:
+  #   ssh://git@stash.wlth.fr:7999/~user/repo.git
+  parsed="$(printf '%s' "$url" | perl -ne 'if (m{^ssh://git@[^/]+/(~[A-Za-z0-9._-]+)/([^/]+)\.git$}) { print "$1 $2\n" }')"
+  if [[ -n "$parsed" ]]; then
+    printf '%s' "$parsed"
+    return 0
+  fi
+
+  return 1
 }
 
 case "${1:-}" in
@@ -39,7 +63,7 @@ if [[ -z "$remote_url" ]]; then
   exit 1
 fi
 
-project_and_repo="$(printf '%s' "$remote_url" | perl -ne 'if (m{ssh://git@stash.+wlth\.fr:\d+/([a-z]+)/(.+)\.git$}) { print "$1 $2\n" }')"
+project_and_repo="$(parse_project_and_repo "$remote_url" || true)"
 if [[ -z "$project_and_repo" ]]; then
   echo "Error: could not parse project/repo from origin URL: $remote_url" >&2
   exit 1
