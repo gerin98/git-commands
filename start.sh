@@ -51,9 +51,8 @@ ensure_shell_block() {
     echo "$BEGIN_MARKER"
     echo "case \":\$PATH:\" in *\":$ALIAS_DIR:\"*) ;; *) export PATH=\"$ALIAS_DIR:\$PATH\" ;; esac"
     if [[ "$include_completion" == "yes" ]]; then
-      echo "if [[ -f \"$COMPLETE_FILE\" && -z \"\${_GIT_SW_COMPLETION_LOADED:-}\" ]]; then"
+      echo "if [[ -f \"$COMPLETE_FILE\" ]]; then"
       echo "  source \"$COMPLETE_FILE\""
-      echo "  export _GIT_SW_COMPLETION_LOADED=1"
       echo "fi"
     fi
     echo "$END_MARKER"
@@ -87,7 +86,9 @@ main() {
   echo "Updated shell config: $rc_file"
   echo "Ensured git include path: $ALIASES_CONFIG"
   echo ""
-  echo "Open a new shell or run: source \"$rc_file\""
+  echo "Apply changes now:"
+  echo "  Recommended: exec zsh"
+  echo "  Fallback:    source \"$rc_file\""
 }
 
 main "$@"
